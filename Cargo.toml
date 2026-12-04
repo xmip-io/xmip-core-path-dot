@@ -3,7 +3,7 @@ name = "xmip-core-path-dot"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-path-dot"
+repository = "https://github.com/xmip-io/xmip-core-path-dot"
 description = "Dot path technology: the Xmip content selector — names, ordinals, keys and the streaming wildcard — read and written over a JSON Stream, for promote, demote, route and process. A xmip-core-path technology."
 publish.workspace = true
 
