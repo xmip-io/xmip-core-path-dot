@@ -67,7 +67,7 @@ impl Selector {
                     .ok_or_else(|| refuse(expression, "a bracket is never closed"))?;
                 (
                     bracket(body).ok_or_else(|| {
-                        refuse(expression, &format!("[{body}] is not a bracket kind"))
+                        refuse(expression, format_args!("[{body}] is not a bracket kind"))
                     })?,
                     after,
                 )
@@ -84,7 +84,7 @@ impl Selector {
                 }
                 let (name, after) = name.split_at(end);
                 if name.contains([']', '\'']) {
-                    return Err(refuse(expression, &format!("{name} is not a name")));
+                    return Err(refuse(expression, format_args!("{name} is not a name")));
                 }
                 (Segment::Name(name.to_string()), after)
             };
@@ -132,7 +132,7 @@ fn bracket(body: &str) -> Option<Segment> {
     body.parse().ok().map(Segment::Number)
 }
 
-fn refuse(expression: &str, why: &str) -> ContractError {
+fn refuse(expression: &str, why: impl fmt::Display) -> ContractError {
     ContractError {
         message: format!("selector {expression:?} {why}"),
     }

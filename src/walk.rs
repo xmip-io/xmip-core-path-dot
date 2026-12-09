@@ -8,7 +8,7 @@ use serde_json::Value;
 
 /// The first value the selector resolves to, or `None`. At `[n]` the first
 /// child under which the rest of the selector resolves wins.
-pub fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
+pub(crate) fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
     let Some((segment, rest)) = segments.split_first() else {
         return Some(value);
     };
@@ -23,7 +23,7 @@ pub fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
 /// A last name or key is added to an object that lacks it; an ordinal past the
 /// end, a member of something that is not an object and a child under which
 /// the rest does not resolve all write nothing. Zero is the caller's refusal.
-pub fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> usize {
+pub(crate) fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> usize {
     let Some((segment, rest)) = segments.split_first() else {
         *value = replacement.clone();
         return 1;
