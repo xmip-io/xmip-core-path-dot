@@ -49,20 +49,30 @@ pub fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> us
     }
 }
 
-fn children(value: &Value) -> Box<dyn Iterator<Item = &Value> + '_> {
-    match value {
-        Value::Array(items) => Box::new(items.iter()),
-        Value::Object(members) => Box::new(members.values()),
-        _ => Box::new(std::iter::empty()),
-    }
+/// An array's elements or an object's member values, walked where they
+/// lie: nothing is boxed or collected.
+fn children(value: &Value) -> impl Iterator<Item = &Value> {
+    let (items, members) = match value {
+        Value::Array(items) => (Some(items.iter()), None),
+        Value::Object(members) => (None, Some(members.values())),
+        _ => (None, None),
+    };
+    items
+        .into_iter()
+        .flatten()
+        .chain(members.into_iter().flatten())
 }
 
-fn children_mut(value: &mut Value) -> Box<dyn Iterator<Item = &mut Value> + '_> {
-    match value {
-        Value::Array(items) => Box::new(items.iter_mut()),
-        Value::Object(members) => Box::new(members.values_mut()),
-        _ => Box::new(std::iter::empty()),
-    }
+fn children_mut(value: &mut Value) -> impl Iterator<Item = &mut Value> {
+    let (items, members) = match value {
+        Value::Array(items) => (Some(items.iter_mut()), None),
+        Value::Object(members) => (None, Some(members.values_mut())),
+        _ => (None, None),
+    };
+    items
+        .into_iter()
+        .flatten()
+        .chain(members.into_iter().flatten())
 }
 
 #[cfg(test)]
@@ -72,12 +82,12 @@ mod tests {
     use serde_json::json;
 
     fn at<'a>(value: &'a Value, expression: &str) -> Option<&'a Value> {
-        let selector = Selector::parse(expression).expect("parses");
+        let selector = Selector::parse(expression).expect("the selector should parse");
         read(value, selector.segments())
     }
 
     fn put(value: &mut Value, expression: &str, replacement: &Value) -> usize {
-        let selector = Selector::parse(expression).expect("parses");
+        let selector = Selector::parse(expression).expect("the selector should parse");
         write(value, selector.segments(), replacement)
     }
 

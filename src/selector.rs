@@ -145,7 +145,7 @@ mod tests {
 
     fn segments(expression: &str) -> Vec<Segment> {
         Selector::parse(expression)
-            .expect("parses")
+            .expect("the selector should parse")
             .segments()
             .to_vec()
     }
@@ -187,7 +187,11 @@ mod tests {
 
     #[test]
     fn declares_how_far_it_reaches() {
-        let reach = |e: &str| Selector::parse(e).expect("parses").reach();
+        let reach = |e: &str| {
+            Selector::parse(e)
+                .expect("the selector should parse")
+                .reach()
+        };
         assert_eq!(reach("order.customer['name']"), Reach::StreamPrefix);
         assert_eq!(reach("orders[n].id"), Reach::StreamScan);
         assert_eq!(reach("orders[0][n].id"), Reach::StreamScan);
