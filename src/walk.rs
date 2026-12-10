@@ -8,7 +8,7 @@ use serde_json::Value;
 
 /// The first value the selector resolves to, or `None`. At `[n]` the first
 /// child under which the rest of the selector resolves wins.
-pub fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
+pub(crate) fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
     let Some((segment, rest)) = segments.split_first() else {
         return Some(value);
     };
@@ -23,7 +23,7 @@ pub fn read<'a>(value: &'a Value, segments: &[Segment]) -> Option<&'a Value> {
 /// A last name or key is added to an object that lacks it; an ordinal past the
 /// end, a member of something that is not an object and a child under which
 /// the rest does not resolve all write nothing. Zero is the caller's refusal.
-pub fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> usize {
+pub(crate) fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> usize {
     let Some((segment, rest)) = segments.split_first() else {
         *value = replacement.clone();
         return 1;
@@ -49,20 +49,30 @@ pub fn write(value: &mut Value, segments: &[Segment], replacement: &Value) -> us
     }
 }
 
-fn children(value: &Value) -> Box<dyn Iterator<Item = &Value> + '_> {
-    match value {
-        Value::Array(items) => Box::new(items.iter()),
-        Value::Object(members) => Box::new(members.values()),
-        _ => Box::new(std::iter::empty()),
-    }
+/// An array's elements or an object's member values, walked where they
+/// lie: nothing is boxed or collected.
+fn children(value: &Value) -> impl Iterator<Item = &Value> {
+    let (items, members) = match value {
+        Value::Array(items) => (Some(items.iter()), None),
+        Value::Object(members) => (None, Some(members.values())),
+        _ => (None, None),
+    };
+    items
+        .into_iter()
+        .flatten()
+        .chain(members.into_iter().flatten())
 }
 
-fn children_mut(value: &mut Value) -> Box<dyn Iterator<Item = &mut Value> + '_> {
-    match value {
-        Value::Array(items) => Box::new(items.iter_mut()),
-        Value::Object(members) => Box::new(members.values_mut()),
-        _ => Box::new(std::iter::empty()),
-    }
+fn children_mut(value: &mut Value) -> impl Iterator<Item = &mut Value> {
+    let (items, members) = match value {
+        Value::Array(items) => (Some(items.iter_mut()), None),
+        Value::Object(members) => (None, Some(members.values_mut())),
+        _ => (None, None),
+    };
+    items
+        .into_iter()
+        .flatten()
+        .chain(members.into_iter().flatten())
 }
 
 #[cfg(test)]
@@ -72,12 +82,12 @@ mod tests {
     use serde_json::json;
 
     fn at<'a>(value: &'a Value, expression: &str) -> Option<&'a Value> {
-        let selector = Selector::parse(expression).expect("parses");
+        let selector = Selector::parse(expression).expect("the selector should parse");
         read(value, selector.segments())
     }
 
     fn put(value: &mut Value, expression: &str, replacement: &Value) -> usize {
-        let selector = Selector::parse(expression).expect("parses");
+        let selector = Selector::parse(expression).expect("the selector should parse");
         write(value, selector.segments(), replacement)
     }
 

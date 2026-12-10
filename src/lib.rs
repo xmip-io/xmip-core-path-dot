@@ -1,4 +1,14 @@
 #![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    warn(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        reason = "reads the content a Party sent: a length or offset that does not fit is \
+                  refused, never a panic; a test indexes what it checked, and its panic is \
+                  its failure"
+    )
+)]
 
 //! The dot path technology — a technology of `xmip-core-path`.
 //!
@@ -34,6 +44,7 @@ use serde_json::Value;
 use xcore::ScalarValue;
 
 /// The language `dot`.
+#[derive(Debug)]
 pub struct DotLanguage;
 
 impl PathLanguage for DotLanguage {
@@ -105,28 +116,36 @@ mod tests {
         let content = Content::of(&order);
         let read = |p: &str| compiled(p)?.read(&content);
         assert_eq!(
-            read("id").expect("reads"),
+            read("id").expect("the selector should read"),
             Some(ScalarValue::Text("A1".into()))
         );
-        assert_eq!(read("paid").expect("reads"), Some(ScalarValue::Bool(false)));
         assert_eq!(
-            read("headers['x-ref']").expect("reads"),
+            read("paid").expect("the selector should read"),
+            Some(ScalarValue::Bool(false))
+        );
+        assert_eq!(
+            read("headers['x-ref']").expect("the selector should read"),
             Some(ScalarValue::Text("R".into()))
         );
         assert_eq!(
-            read("lines[1].qty").expect("reads"),
+            read("lines[1].qty").expect("the selector should read"),
             Some(ScalarValue::Integer(1))
         );
         assert_eq!(
-            read("lines[n].price").expect("reads"),
+            read("lines[n].price").expect("the selector should read"),
             Some(ScalarValue::Decimal(9.5))
         );
-        assert_eq!(read("lines[n].color").expect("reads"), None);
-        assert_eq!(read("nowhere").expect("reads"), None);
+        assert_eq!(
+            read("lines[n].color").expect("the selector should read"),
+            None
+        );
+        assert_eq!(read("nowhere").expect("the selector should read"), None);
         assert!(read("lines").is_err());
         assert!(read("lines[").is_err());
         assert_eq!(
-            Selector::parse("lines[n].price").expect("parses").reach(),
+            Selector::parse("lines[n].price")
+                .expect("the selector should parse")
+                .reach(),
             Reach::StreamScan
         );
     }
@@ -136,18 +155,21 @@ mod tests {
         let mut rewriting = Rewriting::of(&stream(ORDER), StreamId::new(2));
         let mut write =
             |p: &str, v: ScalarValue| compiled(p).and_then(|c| c.write(&mut rewriting, v));
-        write("paid", ScalarValue::Bool(true)).expect("writes");
-        write("headers['x-ref']", ScalarValue::Text("R7".into())).expect("writes");
-        write("lines[n].qty", ScalarValue::Integer(0)).expect("writes every line");
-        write("lines[1].note", ScalarValue::Null).expect("adds");
+        write("paid", ScalarValue::Bool(true)).expect("the selector should write");
+        write("headers['x-ref']", ScalarValue::Text("R7".into()))
+            .expect("the selector should write");
+        write("lines[n].qty", ScalarValue::Integer(0))
+            .expect("the selector should write every line");
+        write("lines[1].note", ScalarValue::Null).expect("the member should be added");
         assert!(write("lines[5].qty", ScalarValue::Integer(1)).is_err());
         assert!(write("nowhere.deep", ScalarValue::Null).is_err());
         assert!(write("id", ScalarValue::Binary(vec![1])).is_err());
         assert!(write("", ScalarValue::Null).is_err());
-        let out = rewriting.finish().expect("finishes");
+        let out = rewriting.finish().expect("the rewriting should finish");
         assert_eq!(out.id(), StreamId::new(2));
         assert_eq!(out.media_type(), Some("application/json"));
-        let back: Value = serde_json::from_slice(out.load().expect("held")).expect("json");
+        let held = out.load().expect("the new Stream should be held");
+        let back: Value = serde_json::from_slice(held).expect("the new Stream should be JSON");
         assert_eq!(
             back,
             serde_json::json!({
@@ -163,7 +185,7 @@ mod tests {
     #[test]
     fn a_stream_that_is_not_json_is_refused() {
         let broken = stream("{nope");
-        let id = compiled("id").expect("compiles");
+        let id = compiled("id").expect("the selector should compile");
         assert!(id.read(&Content::of(&broken)).is_err());
         assert!(
             id.write(

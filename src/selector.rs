@@ -67,7 +67,7 @@ impl Selector {
                     .ok_or_else(|| refuse(expression, "a bracket is never closed"))?;
                 (
                     bracket(body).ok_or_else(|| {
-                        refuse(expression, &format!("[{body}] is not a bracket kind"))
+                        refuse(expression, format_args!("[{body}] is not a bracket kind"))
                     })?,
                     after,
                 )
@@ -84,7 +84,7 @@ impl Selector {
                 }
                 let (name, after) = name.split_at(end);
                 if name.contains([']', '\'']) {
-                    return Err(refuse(expression, &format!("{name} is not a name")));
+                    return Err(refuse(expression, format_args!("{name} is not a name")));
                 }
                 (Segment::Name(name.to_string()), after)
             };
@@ -132,7 +132,7 @@ fn bracket(body: &str) -> Option<Segment> {
     body.parse().ok().map(Segment::Number)
 }
 
-fn refuse(expression: &str, why: &str) -> ContractError {
+fn refuse(expression: &str, why: impl fmt::Display) -> ContractError {
     ContractError {
         message: format!("selector {expression:?} {why}"),
     }
@@ -145,7 +145,7 @@ mod tests {
 
     fn segments(expression: &str) -> Vec<Segment> {
         Selector::parse(expression)
-            .expect("parses")
+            .expect("the selector should parse")
             .segments()
             .to_vec()
     }
@@ -187,7 +187,11 @@ mod tests {
 
     #[test]
     fn declares_how_far_it_reaches() {
-        let reach = |e: &str| Selector::parse(e).expect("parses").reach();
+        let reach = |e: &str| {
+            Selector::parse(e)
+                .expect("the selector should parse")
+                .reach()
+        };
         assert_eq!(reach("order.customer['name']"), Reach::StreamPrefix);
         assert_eq!(reach("orders[n].id"), Reach::StreamScan);
         assert_eq!(reach("orders[0][n].id"), Reach::StreamScan);
